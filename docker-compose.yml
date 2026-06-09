@@ -1,0 +1,53 @@
+version: '3.8'
+
+networks:
+  faculdade-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+
+services:
+  database:
+    image: postgres:17-alpine
+    container_name: faculdade_db
+    environment:
+      POSTGRES_DB: faculdade_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: faculdade123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - faculdade-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d faculdade_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web-server:
+    build: .
+    container_name: faculdade_app
+    environment:
+      - DB_HOST=database
+      - DB_USER=postgres
+      - DB_PASS=faculdade123
+      - DB_NAME=faculdade_db
+      - JWT_SECRET=segredo_da_faculdade_123
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - faculdade-net
+
+  nginx:
+    image: nginx:alpine
+    container_name: faculdade_proxy
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web-server
+    networks:
+      - faculdade-net
